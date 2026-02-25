@@ -1,49 +1,81 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { usePrinterDiscovery } from "./hooks/usePrinterDiscovery";
+import { usePrinterState } from "./hooks/usePrinterState";
+import { usePrintWorkflow } from "./hooks/usePrintWorkflow";
+import { PrinterList } from "./components/printer/PrinterList";
+import { PrinterDiscoveryState } from "./components/printer/PrinterDiscoveryState";
+import { PrinterSelector } from "./components/printer/PrinterSelector";
+import { PrintComposer } from "./components/printer/PrintComposer";
+import { PrinterNotification } from "./components/printer/PrinterNotification";
 import "./App.css";
+import "./styles/printer.css";
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
-
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+  const { printers, isLoading, error: discoveryError, refreshPrinters } = usePrinterDiscovery();
+  const { selectedPrinterId, selectPrinter } = usePrinterState();
+  const { print, isPrinting, lastJobId, error: printError, clearError } = usePrintWorkflow(selectedPrinterId);
 
   return (
     <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+      <header>
+        <h1>Thermal Printer App</h1>
+        <p className="subtitle">Connect and print with elegance</p>
+      </header>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+      <section className="printer-section">
+        <div className="section-header">
+          <h2>Available Printers</h2>
+          <button 
+            className="refresh-button" 
+            onClick={refreshPrinters} 
+            disabled={isLoading}
+          >
+            {isLoading ? "Scanning..." : "Refresh"}
+          </button>
+        </div>
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+        <PrinterList
+          printers={printers}
+          selectedPrinterId={selectedPrinterId}
+          onSelect={selectPrinter}
+          isLoading={isLoading}
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
+
+        <PrinterDiscoveryState
+          onRefresh={refreshPrinters}
+          isEmpty={printers.length === 0 && !isLoading}
+          error={discoveryError || undefined}
+        />
+      </section>
+
+      <section className="print-section">
+        <h2>Print Control</h2>
+        <PrinterSelector
+          printers={printers}
+          selectedPrinterId={selectedPrinterId}
+          onSelect={selectPrinter}
+        />
+        
+        <PrintComposer
+          onPrint={print}
+          isPrinting={isPrinting}
+          disabled={!selectedPrinterId}
+        />
+
+        {printError && (
+          <PrinterNotification
+            message={printError}
+            type="error"
+            onDismiss={clearError}
+          />
+        )}
+
+        {lastJobId && !printError && (
+          <PrinterNotification
+            message={`Print job ${lastJobId} submitted successfully!`}
+            type="success"
+          />
+        )}
+      </section>
     </main>
   );
 }

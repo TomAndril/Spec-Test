@@ -22,3 +22,12 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Rust
+src-tauri/target
+src-tauri/debug
+src-tauri/release
+src-tauri/*.rs.bk
+src-tauri/*.rlib
+src-tauri/*.prof*
+.env*
